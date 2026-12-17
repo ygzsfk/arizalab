@@ -116,7 +116,16 @@ async function arizaSil(kimlik) {
 function kuyrukOku() {
   const ham = localStorage.getItem("kuyruk");
   if (!ham) return [];
-  return JSON.parse(ham);
+  try {
+    const liste = JSON.parse(ham);
+    if (!Array.isArray(liste)) throw new Error("kuyruk bir liste değil");
+    return liste;
+  } catch (e) {
+    localStorage.setItem("kuyruk-bozuk-" + Date.now(), ham);
+    localStorage.removeItem("kuyruk");
+    console.error("Kuyruk okunamadı, kenara alındı:", e.message);
+    return [];
+  }
 }
 
 function kuyrukYaz(liste) {
