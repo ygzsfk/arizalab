@@ -25,6 +25,7 @@ async function adresYap(yol) {
   return `${AYAR.DB_URL}/${yol}.json`;
 }
 
+// -------------------------------------------------------- B1: tek kapı
 // ------------------------------------------------- B9: tek kapı (tekrar denemeli)
 async function istekGonder(yontem, yol, veri) {
   const adres = await adresYap(yol);
@@ -56,13 +57,14 @@ async function istekGonder(yontem, yol, veri) {
   throw new BulutaUlasilamadi(`${AYAR.DENEME_SAYISI} denemede de cevap alınamadı: ${sonHata}`);
 }
 
-// ------------------------------------------------------- B2-B5: CRUD (B10: PUT ile idempotent ekleme)
+// ------------------------------------------------------- B2-B5: CRUD
 async function arizaBildir(lab, cihaz, aciklama) {
   const kimlik = "ariza-" + crypto.randomUUID().replaceAll("-", "").slice(0, 12);
   const kayit = { lab, cihaz, aciklama, durum: "acik", zaman: new Date().toISOString() };
   await istekGonder("PUT", `${AYAR.DUGUM}/${kimlik}`, kayit);
   return kimlik;
 }
+
 
 async function arizalariListele() {
   return (await istekGonder("GET", AYAR.DUGUM)) || {};
