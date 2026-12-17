@@ -20,12 +20,42 @@ function bekle(ms) {
   return new Promise(coz => setTimeout(coz, ms));
 }
 
-// ------------------------------------------------------- B1: adres üretimi
-async function adresYap(yol) {
-  return `${AYAR.DB_URL}/${yol}.json`;
+// ---------------------------------------------------------------- C1: jeton
+const KIMLIK_URL = "https://identitytoolkit.googleapis.com/v1/accounts:signUp";
+
+async function jetonAl() {
+  let kayitli = null;
+  try { kayitli = JSON.parse(localStorage.getItem("jeton")); } catch (e) { kayitli = null; }
+  if (kayitli && kayitli.bitis > Date.now() + 60000) return kayitli.idToken;
+
+  let cevap;
+  try {
+    cevap = await fetch(`${KIMLIK_URL}?key=${AYAR.API_KEY}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ returnSecureToken: true })
+    });
+  } catch (e) {
+    throw new BulutaUlasilamadi("jeton alınamadı: ağ hatası (" + e.message + ")");
+  }
+  const j = await cevap.json();
+  if (!cevap.ok) throw new BulutHatasi("Jeton alınamadı: " + (j.error ? j.error.message : cevap.status), cevap.status);
+  localStorage.setItem("jeton", JSON.stringify({
+    idToken: j.idToken,
+    bitis: Date.now() + Number(j.expiresIn) * 1000
+  }));
+  return j.idToken;
 }
 
-// -------------------------------------------------------- B1: tek kapı
+// ------------------------------------------------------- C1: adres üretimi (jetonlu)
+async function adresYap(yol) {
+  let adres = `${AYAR.DB_URL}/${yol}.json`;
+  if (AYAR.API_KEY) {
+    adres += "?auth=" + encodeURIComponent(await jetonAl());
+  }
+  return adres;
+}
+
 // ------------------------------------------------- B9: tek kapı (tekrar denemeli)
 async function istekGonder(yontem, yol, veri) {
   const adres = await adresYap(yol);
@@ -57,14 +87,13 @@ async function istekGonder(yontem, yol, veri) {
   throw new BulutaUlasilamadi(`${AYAR.DENEME_SAYISI} denemede de cevap alınamadı: ${sonHata}`);
 }
 
-// ------------------------------------------------------- B2-B5: CRUD
+// ------------------------------------------------------- B2-B5: CRUD (B10: PUT ile idempotent ekleme)
 async function arizaBildir(lab, cihaz, aciklama) {
   const kimlik = "ariza-" + crypto.randomUUID().replaceAll("-", "").slice(0, 12);
   const kayit = { lab, cihaz, aciklama, durum: "acik", zaman: new Date().toISOString() };
   await istekGonder("PUT", `${AYAR.DUGUM}/${kimlik}`, kayit);
   return kimlik;
 }
-
 
 async function arizalariListele() {
   return (await istekGonder("GET", AYAR.DUGUM)) || {};
